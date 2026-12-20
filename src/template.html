@@ -1,0 +1,345 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#14504f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Word Wheel">
+<title>Word Wheel</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{
+  --bg1:#1b6260; --bg2:#0f3d3c; --tile:#fdf6e9; --tileEmpty:rgba(253,246,233,.16);
+  --ink:#1d2b2b; --accent:#f08a5d; --accent2:#ffd166; --soft:rgba(255,255,255,.75);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;overscroll-behavior:none;touch-action:none}
+body{font-family:ui-rounded,"SF Pro Rounded","Nunito","Segoe UI",system-ui,-apple-system,Roboto,sans-serif;
+  background:radial-gradient(120% 90% at 50% 0%,var(--bg1),var(--bg2));color:#fff;
+  display:flex;flex-direction:column;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+header{display:flex;align-items:center;justify-content:space-between;padding:12px 16px 4px}
+.lvl{font-size:20px;font-weight:800;letter-spacing:.5px}
+.lvl small{display:block;font-size:12px;font-weight:600;opacity:.7;letter-spacing:1.5px;text-transform:uppercase}
+.btn{border:0;background:rgba(255,255,255,.14);color:#fff;border-radius:16px;height:48px;min-width:48px;padding:0 12px;
+  font:inherit;font-weight:800;font-size:17px;display:flex;align-items:center;gap:6px;justify-content:center}
+.btn:active{transform:scale(.94)}
+.hint{background:var(--accent2);color:#4a3500}
+.hint .n{background:#4a3500;color:var(--accent2);border-radius:10px;padding:1px 7px;font-size:14px}
+.bonusbar{display:flex;align-items:center;gap:8px;justify-content:center;font-size:13px;opacity:.85;padding:2px 0 6px}
+.dots{display:flex;gap:5px}.dots i{width:10px;height:10px;border-radius:50%;background:rgba(255,255,255,.25)}
+.dots i.on{background:var(--accent2)}
+#gridWrap{flex:1;display:flex;align-items:center;justify-content:center;min-height:0;padding:4px 12px}
+#grid{position:relative}
+.cell{position:absolute;border-radius:22%;background:var(--tileEmpty);display:flex;align-items:center;justify-content:center;
+  font-weight:800;color:var(--ink);text-transform:uppercase;transition:background .25s}
+.cell.on{background:var(--tile);animation:pop .35s ease}
+.cell.hinted{background:#ffe9a8}
+.cell.flash{animation:flash .6s}
+@keyframes pop{0%{transform:scale(.5)}70%{transform:scale(1.12)}100%{transform:scale(1)}}
+@keyframes flash{0%,100%{transform:scale(1)}50%{transform:scale(1.15);background:var(--accent2)}}
+#preview{height:46px;display:flex;align-items:center;justify-content:center}
+#preview span{background:var(--tile);color:var(--ink);font-weight:800;font-size:26px;letter-spacing:4px;padding:4px 16px;border-radius:14px;
+  text-transform:uppercase;min-width:20px}
+#preview span:empty{display:none}
+#preview.shake span{animation:shake .4s;background:#ffb4a2}
+#preview.good span{background:#b8f2c9}
+#preview.bonus span{background:var(--accent2)}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+#bottom{display:flex;align-items:center;justify-content:center;gap:14px;padding:4px 14px 18px}
+#wheel{position:relative;border-radius:50%;background:rgba(253,246,233,.95);box-shadow:0 10px 30px rgba(0,0,0,.25);touch-action:none;flex:none}
+#wheel svg{position:absolute;inset:0;pointer-events:none}
+.letter{position:absolute;display:flex;align-items:center;justify-content:center;border-radius:50%;font-weight:800;color:var(--ink);
+  text-transform:uppercase;transition:background .12s,color .12s,transform .12s}
+.letter.sel{background:var(--accent);color:#fff;transform:scale(1.08)}
+.side{display:flex;flex-direction:column;gap:14px}
+#toast{position:fixed;left:50%;top:84px;transform:translate(-50%,-20px);opacity:0;background:#fff;color:var(--ink);font-weight:800;
+  padding:10px 18px;border-radius:20px;transition:all .3s;pointer-events:none;z-index:9;box-shadow:0 6px 20px rgba(0,0,0,.2)}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+.modal{position:fixed;inset:0;background:rgba(5,25,25,.7);display:none;align-items:center;justify-content:center;z-index:10;padding:24px}
+.modal.show{display:flex}
+.card{background:var(--tile);color:var(--ink);border-radius:24px;padding:26px 22px;width:100%;max-width:340px;text-align:center}
+.card h2{margin:0 0 6px;font-size:28px}
+.card p{margin:6px 0 18px;font-size:17px;opacity:.8}
+.card .big{width:100%;height:56px;border:0;border-radius:18px;background:var(--accent);color:#fff;font:inherit;font-weight:800;font-size:20px;margin-top:8px}
+.card .plain{width:100%;height:50px;border:0;border-radius:16px;background:#ece3d2;color:var(--ink);font:inherit;font-weight:700;font-size:17px;margin-top:10px}
+.card ul{list-style:none;padding:0;margin:0 0 10px;display:flex;flex-wrap:wrap;gap:6px;justify-content:center}
+.card li{background:#ffe9a8;border-radius:10px;padding:3px 9px;font-weight:700;text-transform:uppercase;font-size:14px}
+.conf{position:fixed;width:10px;height:14px;top:-20px;z-index:11;pointer-events:none;border-radius:2px}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn" id="menuBtn" aria-label="Menu">☰</button>
+  <div class="lvl" style="text-align:center"><small>Level</small><span id="lvlNum">1</span></div>
+  <button class="btn hint" id="hintBtn" aria-label="Hint">💡 <span class="n" id="hintN">0</span></button>
+</header>
+<div class="bonusbar" id="bonusBar"><span>Bonus words</span><div class="dots" id="dots"></div><span>= free hint</span></div>
+<div id="gridWrap"><div id="grid"></div></div>
+<div id="preview"><span id="pv"></span></div>
+<div id="bottom">
+  <div class="side"><button class="btn" id="shuffleBtn" aria-label="Shuffle">🔀</button></div>
+  <div id="wheel"><svg id="lines"></svg></div>
+  <div class="side"><button class="btn" id="bonusBtn" aria-label="Bonus words found">⭐</button></div>
+</div>
+<div id="toast"></div>
+
+<div class="modal" id="winModal"><div class="card">
+  <h2 id="winTitle">Well done!</h2><p id="winMsg"></p>
+  <button class="big" id="nextBtn">Next level</button>
+</div></div>
+
+<div class="modal" id="menuModal"><div class="card">
+  <h2>Word Wheel</h2>
+  <p>Swipe across the letters to make words. Fill the grid to finish the level. Extra words earn hints.</p>
+  <button class="plain" id="soundBtn">Sound: on</button>
+  <button class="plain" id="restartBtn">Restart this level</button>
+  <div style="display:flex;gap:8px;margin-top:10px"><input id="jumpIn" type="number" inputmode="numeric" min="1" placeholder="Level no." style="flex:1;height:50px;border-radius:16px;border:2px solid #ece3d2;font:inherit;font-size:17px;text-align:center;user-select:text;-webkit-user-select:text"><button class="plain" id="jumpBtn" style="width:auto;margin:0;padding:0 16px">Go</button></div>
+  <p style="font-size:13px;margin:14px 0 0;opacity:.6">Version __VERSION__</p>
+  <button class="big" id="closeMenu">Back to game</button>
+</div></div>
+
+<div class="modal" id="bonusModal"><div class="card">
+  <h2>Bonus words</h2><p id="bonusInfo"></p><ul id="bonusList"></ul>
+  <button class="big" id="closeBonus">OK</button>
+</div></div>
+
+<script>
+const LEVELS = /*LEVELS*/;
+const BONUS_PER_HINT = 3, START_HINTS = 2, KEY = 'wordwheel.v2';
+
+let S = load();
+function load(){
+  try{ const s = JSON.parse(localStorage.getItem(KEY)); if(s && s.level) return s; }catch(e){}
+  return {level:1, hints:START_HINTS, bonusPts:0, sound:true, found:[], revealed:[], bonus:[], order:null};
+}
+function save(){ try{ localStorage.setItem(KEY, JSON.stringify(S)); }catch(e){} }
+
+const $ = id => document.getElementById(id);
+let L, cells = {}, letters = [], sel = [], dragging = false, wheelR = 0, letterEls = [];
+
+// ---------- sound ----------
+let ac;
+function beep(f, d=.08, type='sine', vol=.12){
+  if(!S.sound) return;
+  try{
+    ac = ac || new (window.AudioContext||window.webkitAudioContext)();
+    const o = ac.createOscillator(), g = ac.createGain();
+    o.type = type; o.frequency.value = f; g.gain.value = vol;
+    g.gain.exponentialRampToValueAtTime(.001, ac.currentTime + d);
+    o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime + d);
+  }catch(e){}
+}
+const buzz = ms => { try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} };
+
+// ---------- level setup ----------
+function startLevel(fresh){
+  if(S.level > LEVELS.length) S.level = 1;
+  L = LEVELS[S.level-1];
+  if(fresh){ S.found=[]; S.revealed=[]; S.bonus=[]; S.order=null; }
+  letters = (S.order || L.l.split(''));
+  S.order = letters;
+  $('lvlNum').textContent = S.level;
+  buildGrid(); buildWheel(); updateHud(); save();
+}
+function key(r,c){ return r+','+c; }
+function wordCells(g){ const [w,r,c,d]=g; return [...w].map((ch,i)=> d? [r+i,c,ch] : [r,c+i,ch]); }
+
+function buildGrid(){
+  const grid = $('grid'); grid.innerHTML=''; cells={};
+  const wrap = $('gridWrap'), W = wrap.clientWidth-24, H = wrap.clientHeight-8;
+  const size = Math.floor(Math.min(W/L.w, H/L.h, 58));
+  const gap = Math.max(3, Math.round(size*.08));
+  grid.style.width = L.w*size+'px'; grid.style.height = L.h*size+'px';
+  for(const g of L.g) for(const [r,c,ch] of wordCells(g)){
+    const k = key(r,c); if(cells[k]) continue;
+    const el = document.createElement('div'); el.className='cell';
+    Object.assign(el.style,{left:c*size+gap/2+'px',top:r*size+gap/2+'px',width:size-gap+'px',height:size-gap+'px',fontSize:size*.55+'px'});
+    el.dataset.ch = ch; grid.appendChild(el); cells[k]=el;
+  }
+  for(const k of S.revealed) showCell(k, false);
+}
+function showCell(k, anim=true, hinted=false){
+  const el = cells[k]; if(!el) return;
+  el.textContent = el.dataset.ch;
+  el.classList.add('on'); if(hinted) el.classList.add('hinted');
+  if(!anim) el.style.animation='none';
+}
+
+function buildWheel(){
+  const wheel = $('wheel');
+  wheel.querySelectorAll('.letter').forEach(e=>e.remove());
+  const avail = Math.min(window.innerWidth - 150, window.innerHeight*0.36, 300);
+  const D = Math.max(200, avail); wheel.style.width = wheel.style.height = D+'px';
+  wheelR = D/2;
+  const n = letters.length, lr = D*(n<=5? .19 : n==6? .165 : .15), ring = D/2 - lr - D*.03;
+  letterEls = letters.map((ch,i)=>{
+    const a = -Math.PI/2 + i*2*Math.PI/n;
+    const x = D/2 + ring*Math.cos(a), y = D/2 + ring*Math.sin(a);
+    const el = document.createElement('div'); el.className='letter'; el.textContent = ch;
+    Object.assign(el.style,{width:lr*2+'px',height:lr*2+'px',left:x-lr+'px',top:y-lr+'px',fontSize:lr*1.15+'px'});
+    el._x=x; el._y=y; el._r=lr; wheel.appendChild(el); return el;
+  });
+  $('lines').setAttribute('viewBox',`0 0 ${D} ${D}`);
+  drawLines();
+}
+
+// ---------- swiping ----------
+function hitLetter(x,y){
+  for(let i=0;i<letterEls.length;i++){
+    const e = letterEls[i], dx=x-e._x, dy=y-e._y;
+    if(dx*dx+dy*dy < (e._r*.72)**2) return i;
+  }
+  return -1;
+}
+let finger = null;
+function pos(ev){ const r=$('wheel').getBoundingClientRect(); return [ev.clientX-r.left, ev.clientY-r.top]; }
+function onDown(ev){
+  ev.preventDefault();
+  const [x,y]=pos(ev), i=hitLetter(x,y);
+  dragging = true; sel=[]; finger=[x,y];
+  if(i>=0) addSel(i);
+  try{ $('wheel').setPointerCapture(ev.pointerId); }catch(e){}
+  drawLines();
+}
+function onMove(ev){
+  if(!dragging) return; ev.preventDefault();
+  const [x,y]=pos(ev); finger=[x,y];
+  const i = hitLetter(x,y);
+  if(i>=0){
+    if(sel.length>=2 && sel[sel.length-2]===i){ sel.pop(); beep(330,.05); updatePreview(); }
+    else if(!sel.includes(i)) addSel(i);
+  }
+  drawLines();
+}
+function onUp(ev){
+  if(!dragging) return; dragging=false; finger=null;
+  const w = sel.map(i=>letters[i]).join('');
+  sel=[]; letterEls.forEach(e=>e.classList.remove('sel')); drawLines();
+  if(w.length) submit(w);
+}
+function addSel(i){ sel.push(i); beep(440+sel.length*60,.06); buzz(8); updatePreview(); }
+function updatePreview(){
+  letterEls.forEach((e,i)=>e.classList.toggle('sel', sel.includes(i)));
+  const p=$('preview'); p.className=''; $('pv').textContent = sel.map(i=>letters[i]).join('');
+}
+function drawLines(){
+  const pts = sel.map(i=>[letterEls[i]._x,letterEls[i]._y]);
+  if(finger && pts.length) pts.push(finger);
+  $('lines').innerHTML = pts.length>1 ? `<polyline points="${pts.map(p=>p.join(',')).join(' ')}" fill="none" stroke="#f08a5d" stroke-width="${wheelR*.07}" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>` : '';
+}
+const wheel=$('wheel');
+wheel.addEventListener('pointerdown',onDown);
+wheel.addEventListener('pointermove',onMove);
+wheel.addEventListener('pointerup',onUp);
+wheel.addEventListener('pointercancel',onUp);
+document.addEventListener('touchmove',e=>{ if(!e.target.closest('.modal')) e.preventDefault(); },{passive:false});
+
+// ---------- checking words ----------
+function flashPreview(cls, text){
+  const p=$('preview'); $('pv').textContent=text; p.className=''; void p.offsetWidth; p.className=cls;
+  clearTimeout(flashPreview.t); flashPreview.t=setTimeout(()=>{ if(!dragging){ $('pv').textContent=''; p.className=''; } },700);
+}
+function submit(w){
+  if(w.length<3){ flashPreview('',''); return; }
+  const g = L.g.find(x=>x[0]===w);
+  if(g){
+    if(S.found.includes(w)){
+      wordCells(g).forEach(([r,c])=>{ const el=cells[key(r,c)]; el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); });
+      flashPreview('', w); toast('Already found'); return;
+    }
+    foundWord(g); flashPreview('good', w); return;
+  }
+  if(L.b.includes(w)){
+    if(S.bonus.includes(w)){ flashPreview('', w); toast('Bonus word already found'); return; }
+    S.bonus.push(w); S.bonusPts++;
+    flashPreview('bonus', w); beep(880,.12,'triangle'); setTimeout(()=>beep(1175,.15,'triangle'),110);
+    if(S.bonusPts>=BONUS_PER_HINT){ S.bonusPts-=BONUS_PER_HINT; S.hints++; toast('⭐ Bonus word! You earned a hint 💡'); }
+    else toast('⭐ Bonus word!');
+    updateHud(); save(); return;
+  }
+  flashPreview('shake', w); beep(160,.18,'square',.05); buzz([20,40,20]);
+}
+function foundWord(g, quiet){
+  S.found.push(g[0]);
+  wordCells(g).forEach(([r,c],i)=>{
+    const k=key(r,c);
+    if(!S.revealed.includes(k)){ S.revealed.push(k); setTimeout(()=>showCell(k),i*60); }
+  });
+  if(!quiet){ beep(660,.1,'triangle'); setTimeout(()=>beep(990,.14,'triangle'),90); buzz(15); }
+  save(); checkWin();
+}
+function checkWin(){
+  // words fully revealed by hints count as found
+  for(const g of L.g) if(!S.found.includes(g[0]) && wordCells(g).every(([r,c])=>S.revealed.includes(key(r,c)))) S.found.push(g[0]);
+  if(S.found.length >= L.g.length){
+    save();
+    setTimeout(()=>{
+      const msgs=['Lovely work!','Brilliant!','Well done!','Nailed it!','Fantastic!','Too easy!'];
+      $('winTitle').textContent = msgs[S.level % msgs.length];
+      $('winMsg').textContent = `Level ${S.level} complete` + (S.bonus.length? ` · ${S.bonus.length} bonus word${S.bonus.length>1?'s':''}`:'');
+      $('winModal').classList.add('show'); confetti();
+      [523,659,784,1047].forEach((f,i)=>setTimeout(()=>beep(f,.18,'triangle'),i*120));
+    }, 700);
+  }
+}
+$('nextBtn').onclick=()=>{ $('winModal').classList.remove('show'); S.level++; startLevel(true); };
+
+// ---------- hints ----------
+$('hintBtn').onclick=()=>{
+  if(S.hints<=0){ toast(`Find ${BONUS_PER_HINT-S.bonusPts} more bonus word${BONUS_PER_HINT-S.bonusPts>1?'s':''} for a hint`); return; }
+  const todo = L.g.filter(g=>!S.found.includes(g[0])).sort((a,b)=>a[0].length-b[0].length);
+  if(!todo.length) return;
+  const g = todo[0];
+  const k = wordCells(g).map(([r,c])=>key(r,c)).find(k=>!S.revealed.includes(k));
+  S.hints--; S.revealed.push(k); showCell(k,true,true); beep(740,.1,'triangle');
+  updateHud(); save(); checkWin();
+};
+
+// ---------- misc buttons ----------
+$('shuffleBtn').onclick=()=>{
+  const old=letters.join(''); let t=0;
+  do{ letters=[...letters].sort(()=>Math.random()-.5); }while(letters.join('')===old && t++<10);
+  S.order=letters; save(); buildWheel(); beep(520,.06);
+};
+$('bonusBtn').onclick=()=>{
+  $('bonusInfo').textContent = S.bonus.length ? `You've found ${S.bonus.length} on this level. Every ${BONUS_PER_HINT} bonus words earns a hint.`
+    : `Words that aren't in the grid still count! Every ${BONUS_PER_HINT} bonus words earns a hint.`;
+  $('bonusList').innerHTML = S.bonus.map(w=>`<li>${w}</li>`).join('');
+  $('bonusModal').classList.add('show');
+};
+$('closeBonus').onclick=()=>$('bonusModal').classList.remove('show');
+$('menuBtn').onclick=()=>{ $('soundBtn').textContent='Sound: '+(S.sound?'on':'off'); $('menuModal').classList.add('show'); };
+$('closeMenu').onclick=()=>$('menuModal').classList.remove('show');
+$('soundBtn').onclick=()=>{ S.sound=!S.sound; save(); $('soundBtn').textContent='Sound: '+(S.sound?'on':'off'); };
+$('restartBtn').onclick=()=>{ $('menuModal').classList.remove('show'); startLevel(true); };
+$('jumpBtn').onclick=()=>{
+  const n = parseInt($('jumpIn').value,10);
+  if(n>=1 && n<=LEVELS.length){ S.level=n; $('menuModal').classList.remove('show'); startLevel(true); }
+};
+
+function updateHud(){
+  $('hintN').textContent=S.hints;
+  $('dots').innerHTML = Array.from({length:BONUS_PER_HINT},(_,i)=>`<i class="${i<S.bonusPts?'on':''}"></i>`).join('');
+}
+function toast(t){ const el=$('toast'); el.textContent=t; el.classList.add('show'); clearTimeout(toast.t); toast.t=setTimeout(()=>el.classList.remove('show'),1600); }
+function confetti(){
+  const cols=['#f08a5d','#ffd166','#b8f2c9','#fdf6e9','#7fd1c7'];
+  for(let i=0;i<60;i++){
+    const d=document.createElement('div'); d.className='conf';
+    d.style.left=Math.random()*100+'vw'; d.style.background=cols[i%cols.length];
+    document.body.appendChild(d);
+    d.animate([{transform:`translateY(0) rotate(0)`},{transform:`translateY(${innerHeight+60}px) rotate(${Math.random()*720}deg)`}],
+      {duration:1600+Math.random()*1400,delay:Math.random()*400,easing:'cubic-bezier(.3,.6,.6,1)'}).onfinish=()=>d.remove();
+  }
+}
+let rt; addEventListener('resize',()=>{ clearTimeout(rt); rt=setTimeout(()=>{ buildGrid(); buildWheel(); },150); });
+startLevel(false);
+if('serviceWorker' in navigator && location.protocol==='https:') navigator.serviceWorker.register('sw.js').catch(()=>{});
+</script>
+</body>
+</html>
